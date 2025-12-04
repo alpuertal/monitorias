@@ -1,0 +1,184 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id                 Int          @id @default(autoincrement())
+  correo_electronico String       @unique @db.VarChar(30)
+  contrasena         String       @db.VarChar(255) // Aumentado para bcrypt hash
+  nombre             String       @db.VarChar(30)
+  apellido           String       @db.VarChar(30)
+  documento          String       @db.VarChar(20)
+  rol                Rol
+  
+  // Relaciones
+  estudiante         Estudiante?
+  monitor            Monitor?
+  docente            Docente?
+
+  @@map("usuarios")
+}
+
+model Estudiante {
+  id          Int      @id @default(autoincrement())
+  id_usuarios Int      @unique
+  carrera     String   @db.VarChar(30)
+  
+  // Relaciones
+  usuario     Usuario       @relation(fields: [id_usuarios], references: [id])
+  reservas    Reserva[]
+  asistencias Asistencia[]
+  evaluaciones Evaluacion[]
+
+  @@map("estudiantes")
+}
+
+model Monitor {
+  id          Int      @id @default(autoincrement())
+  id_usuarios Int      @unique
+  estado      EstadoMonitor
+  
+  // Relaciones
+  usuario              Usuario              @relation(fields: [id_usuarios], references: [id])
+  asignaturas_monitores AsignaturaMonitor[]
+  horarios             Horario[]
+  evaluaciones         Evaluacion[]
+
+  @@map("monitores")
+}
+
+model Docente {
+  id           Int      @id @default(autoincrement())
+  id_usuarios  Int      @unique
+  departamento String   @db.VarChar(30)
+  oficina      String   @db.VarChar(30)
+  
+  // Relaciones
+  usuario               Usuario              @relation(fields: [id_usuarios], references: [id])
+  asignaturas_docentes  AsignaturaDocente[]
+
+  @@map("docentes")
+}
+
+model Asignatura {
+  id       Int    @id @default(autoincrement())
+  nombre   String @db.VarChar(30)
+  codigo   String @db.VarChar(20)
+  creditos Int
+  
+  // Relaciones
+  asignaturas_docentes  AsignaturaDocente[]
+  asignaturas_monitores AsignaturaMonitor[]
+
+  @@map("asignaturas")
+}
+
+model AsignaturaDocente {
+  id             Int        @id @default(autoincrement())
+  id_docentes    Int
+  id_asignaturas Int
+  
+  // Relaciones
+  docente     Docente     @relation(fields: [id_docentes], references: [id])
+  asignatura  Asignatura  @relation(fields: [id_asignaturas], references: [id])
+
+  @@map("asignaturas_docentes")
+}
+
+model AsignaturaMonitor {
+  id             Int        @id @default(autoincrement())
+  id_asignaturas Int
+  id_monitores   Int
+  
+  // Relaciones
+  asignatura  Asignatura  @relation(fields: [id_asignaturas], references: [id])
+  monitor     Monitor     @relation(fields: [id_monitores], references: [id])
+
+  @@map("asignaturas_monitores")
+}
+
+model Horario {
+  id          Int      @id @default(autoincrement())
+  id_monitor  Int
+  fecha       DateTime @db.Date
+  hora_inicio DateTime @db.Time
+  hora_fin    DateTime @db.Time
+  
+  // Relaciones
+  monitor     Monitor      @relation(fields: [id_monitor], references: [id])
+  reservas    Reserva[]
+  asistencias Asistencia[]
+
+  @@unique([fecha, hora_inicio, hora_fin])
+  @@map("horarios")
+}
+
+model Reserva {
+  id             Int      @id @default(autoincrement())
+  id_estudiantes Int
+  id_horarios    Int
+  fecha_reserva  DateTime @db.Date
+  
+  // Relaciones
+  estudiante  Estudiante   @relation(fields: [id_estudiantes], references: [id])
+  horario     Horario      @relation(fields: [id_horarios], references: [id])
+  evaluaciones Evaluacion[]
+
+  @@map("reservas")
+}
+
+model Asistencia {
+  id             Int      @id @default(autoincrement())
+  id_estudiantes Int
+  id_horarios    Int
+  presente       Presente
+  observacion    String?  @db.VarChar(30)
+  
+  // Relaciones
+  estudiante  Estudiante  @relation(fields: [id_estudiantes], references: [id])
+  horario     Horario     @relation(fields: [id_horarios], references: [id])
+
+  @@map("asistencias")
+}
+
+model Evaluacion {
+  id            Int     @id @default(autoincrement())
+  id_monitores  Int
+  calificacion  Float
+  comentario    String? @db.VarChar(300)
+  id_estudiante Int
+  id_reservas   Int
+  
+  // Relaciones
+  monitor     Monitor     @relation(fields: [id_monitores], references: [id])
+  estudiante  Estudiante  @relation(fields: [id_estudiante], references: [id])
+  reserva     Reserva     @relation(fields: [id_reservas], references: [id])
+
+  @@map("evaluaciones")
+}
+
+// Enums
+enum Rol {
+  estudiante
+  monitor
+  docente
+  admin
+}
+
+enum EstadoMonitor {
+  activo
+  inactivo
+}
+
+enum Presente {
+  si
+  no
+}
